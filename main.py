@@ -6,7 +6,7 @@ import torch
 from ultralytics import YOLO
 
 # ── Config ────────────────────────────────────────────────────────────────────
-DATA_YAML  = "dataset/data.yaml"   # path to dataset config
+DATA_YAML  = "optimized/data.yaml"   # path to dataset config
 MODEL      = "yolo11n.pt"          # pretrained model (nano — เร็วที่สุด)
 EPOCHS     = 50                    # จำนวน epoch สำหรับทดสอบ
 IMGSZ      = 640                   # input image size

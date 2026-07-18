@@ -1,0 +1,40 @@
+# ==============================================================================
+# Jetson Requirements (Python 3.10.12 / JetPack 6+)
+# ==============================================================================
+# ⚠️ ข้อควรระวังสำหรับการติดตั้งบน NVIDIA Jetson ⚠️
+# ห้ามใช้ `pip install torch` ตรงๆ แบบบน PC เพราะมันจะติดตั้งเวอร์ชัน CPU-only 
+# ซึ่งจะทำให้โค้ดทำงานช้ามาก (เสียของ)
+# 
+# 1. ให้ติดตั้ง PyTorch สำหรับ Jetson (ลบตัวเก่าออกก่อนถ้ามี)
+#    (เช็คเวอร์ชัน JetPack ของคุณก่อนโหลด wheel ปกติ JetPack 6 ใช้ PyTorch 2.x)
+#    > sudo apt-get update
+#    > sudo apt-get install -y python3-pip libopenblas-base libopenmpi-dev
+#    > pip3 install Cython
+#    > wget https://developer.download.nvidia.com/compute/redist/jp/v60/pytorch/torch-2.3.0a0+ebedce2.nv24.02-cp310-cp310-linux_aarch64.whl
+#    > pip3 install torch-2.3.0a0+ebedce2.nv24.02-cp310-cp310-linux_aarch64.whl
+# 
+# 2. ติดตั้ง Torchvision จาก Source Code ให้ตรงเวอร์ชันกับ PyTorch (เช่น v0.18.0)
+#    > sudo apt-get install -y libjpeg-dev zlib1g-dev libpython3-dev libavcodec-dev libavformat-dev libswscale-dev
+#    > git clone --branch v0.18.0 https://github.com/pytorch/vision torchvision
+#    > cd torchvision && export BUILD_VERSION=0.18.0 && python3 setup.py install --user
+#
+# 3. ติดตั้ง OpenCV ผ่าน apt เพื่อให้รองรับ Hardware Acceleration (GStreamer) บน Jetson
+#    > sudo apt-get install -y python3-opencv
+#
+# 4. หลังจากติดตั้ง 3 อย่างด้านบนเสร็จ ค่อยรันคำสั่ง:
+#    > pip install -r requirements-jetson.txt
+# ==============================================================================
+
+# ไลบรารีหลักที่ต้องใช้
+ultralytics
+Pillow>=10.0.0
+PyYAML>=6.0
+psutil
+matplotlib
+numpy
+polars
+requests
+tqdm
+
+# หมายเหตุ: ไม่ใส่ torch, torchvision และ opencv-python ในนี้ 
+# เพราะต้องติดตั้งแบบพิเศษ (ดูขั้นตอนด้านบน)
