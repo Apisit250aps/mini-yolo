@@ -53,6 +53,14 @@ class App:
         self._build_header()
         self._build_main()
 
+        # ── Restore existing classes ───────────────────────────────────
+        existing = self._dataset.discover_classes()
+        if existing:
+            self._class_panel.set_classes(existing)
+            self._title_status.configure(
+                text=f"Loaded {len(existing)} class(es) from dataset"
+            )
+
         # ── Open camera ───────────────────────────────────────────────
         self._camera.add_frame_callback(self._cam_panel.update_frame)
         self._open_camera(0)

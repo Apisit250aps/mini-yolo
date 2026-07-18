@@ -28,7 +28,7 @@ class ClassPanel(ttk.Frame):
     def __init__(
         self,
         parent,
-        on_class_change: Callable[[List[str]], None] = None,
+        on_class_change: Callable[[List[str]], None] = None, # type: ignore
         **kwargs,
     ):
         super().__init__(parent, **kwargs)

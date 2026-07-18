@@ -41,6 +41,64 @@ class DatasetManager:
         self._ensure_dirs()
 
     # ------------------------------------------------------------------ #
+    # Class discovery
+    # ------------------------------------------------------------------ #
+
+    def discover_classes(self) -> List[str]:
+        """
+        Return a list of class names already present in this dataset.
+
+        Priority:
+          1. `data.yaml` → names field  (most reliable, user-confirmed order)
+          2. `_staging/` subdirectory names
+          3. Image filenames in images/train/ and images/val/
+             (prefix before first underscore-separated timestamp block)
+        """
+        # 1. data.yaml
+        yaml_path = self.root / "data.yaml"
+        if yaml_path.exists():
+            try:
+                with open(yaml_path, encoding="utf-8") as f:
+                    data = yaml.safe_load(f)
+                names = data.get("names", [])
+                if names:
+                    return list(names)
+            except Exception:
+                pass
+
+        # 2. _staging subdirectories
+        classes: List[str] = []
+        if self._staging.exists():
+            for d in sorted(self._staging.iterdir()):
+                if d.is_dir() and d.name not in classes:
+                    classes.append(d.name)
+
+        # 3. Image filename prefixes (pattern: {class}_{date}_{time}_{ms}_{idx}.jpg)
+        seen = set(classes)
+        for split in ("train", "val"):
+            img_dir = self.root / "images" / split
+            if not img_dir.exists():
+                continue
+            for img in sorted(img_dir.iterdir()):
+                if img.suffix.lower() not in (".jpg", ".png"):
+                    continue
+                # Strip the last 3 underscore-separated tokens (date_time_ms_idx)
+                # filename: {class_name}_{YYYYMMDD}_{HHMMSS}_{ms}_{idx}
+                parts = img.stem.split("_")
+                if len(parts) >= 5:
+                    cls = "_".join(parts[:-4])
+                elif len(parts) >= 2:
+                    cls = "_".join(parts[:-1])
+                else:
+                    cls = img.stem
+                if cls and cls not in seen:
+                    seen.add(cls)
+                    classes.append(cls)
+
+        return classes
+
+
+    # ------------------------------------------------------------------ #
     # Directory helpers
     # ------------------------------------------------------------------ #
 

@@ -13,25 +13,32 @@ Keyboard shortcuts
   S        : save current image labels
   Esc      : close window
 """
-import os
+
 import tkinter as tk
-from tkinter import ttk, messagebox
+from tkinter import messagebox
 from pathlib import Path
 from typing import List, Tuple, Optional
 
 from PIL import Image, ImageTk
 
 # ── colour palette ──────────────────────────────────────────────────────────
-BG        = "#1a1a2e"
-PANEL_BG  = "#16213e"
-ACCENT    = "#e94560"
-TEXT      = "#eaeaea"
-MUTED     = "#8892a4"
-ENTRY_BG  = "#0d1b2a"
-BOX_COLS  = [
-    "#e94560", "#00d2ff", "#f9ca24", "#6ab04c",
-    "#e056fd", "#ff9f43", "#48dbfb", "#ff6b81",
+BG = "#1a1a2e"
+PANEL_BG = "#16213e"
+ACCENT = "#e94560"
+TEXT = "#eaeaea"
+MUTED = "#8892a4"
+ENTRY_BG = "#0d1b2a"
+BOX_COLS = [
+    "#e94560",
+    "#00d2ff",
+    "#f9ca24",
+    "#6ab04c",
+    "#e056fd",
+    "#ff9f43",
+    "#48dbfb",
+    "#ff6b81",
 ]
+
 
 # ── YOLO box (normalised) ───────────────────────────────────────────────────
 class YoloBox:
@@ -51,12 +58,13 @@ class YoloBox:
         return f"{self.cls_id} {self.cx:.6f} {self.cy:.6f} {self.w:.6f} {self.h:.6f}"
 
     @staticmethod
-    def from_pixel(cls_id: int, x1: int, y1: int, x2: int, y2: int,
-                   img_w: int, img_h: int) -> "YoloBox":
+    def from_pixel(
+        cls_id: int, x1: int, y1: int, x2: int, y2: int, img_w: int, img_h: int
+    ) -> "YoloBox":
         cx = ((x1 + x2) / 2) / img_w
         cy = ((y1 + y2) / 2) / img_h
-        w  = abs(x2 - x1) / img_w
-        h  = abs(y2 - y1) / img_h
+        w = abs(x2 - x1) / img_w
+        h = abs(y2 - y1) / img_h
         return YoloBox(cls_id, cx, cy, w, h)
 
 
@@ -116,12 +124,12 @@ class AnnotateWindow(tk.Toplevel):
         self._load_image(0)
 
         # Key bindings
-        self.bind("<Right>",  lambda _: self._navigate(+1))
-        self.bind("<Left>",   lambda _: self._navigate(-1))
-        self.bind("d",        lambda _: self._navigate(+1))
-        self.bind("a",        lambda _: self._navigate(-1))
-        self.bind("z",        lambda _: self._undo())
-        self.bind("s",        lambda _: self._save())
+        self.bind("<Right>", lambda _: self._navigate(+1))
+        self.bind("<Left>", lambda _: self._navigate(-1))
+        self.bind("d", lambda _: self._navigate(+1))
+        self.bind("a", lambda _: self._navigate(-1))
+        self.bind("z", lambda _: self._undo())
+        self.bind("s", lambda _: self._save())
         self.bind("<Delete>", lambda _: self._delete_selected())
         self.bind("<Escape>", lambda _: self.destroy())
         self.focus_set()
@@ -148,11 +156,17 @@ class AnnotateWindow(tk.Toplevel):
         top = tk.Frame(self, bg=ACCENT)
         top.pack(fill="x")
 
-        tk.Label(top, text="  ✏️  Annotate Dataset", bg=ACCENT, fg="white",
-                 font=("Segoe UI", 12, "bold")).pack(side="left", padx=12, pady=8)
+        tk.Label(
+            top,
+            text="  ✏️  Annotate Dataset",
+            bg=ACCENT,
+            fg="white",
+            font=("Segoe UI", 12, "bold"),
+        ).pack(side="left", padx=12, pady=8)
 
-        self._nav_label = tk.Label(top, text="", bg=ACCENT, fg="white",
-                                   font=("Segoe UI", 10))
+        self._nav_label = tk.Label(
+            top, text="", bg=ACCENT, fg="white", font=("Segoe UI", 10)
+        )
         self._nav_label.pack(side="right", padx=12)
 
         # ── Main area ─────────────────────────────────────────────────
@@ -161,17 +175,21 @@ class AnnotateWindow(tk.Toplevel):
 
         # Canvas (left)
         self._canvas = tk.Canvas(
-            main, bg="#000", cursor="crosshair",
-            highlightthickness=2, highlightbackground=ACCENT,
-            width=self.MAX_W, height=self.MAX_H,
+            main,
+            bg="#000",
+            cursor="crosshair",
+            highlightthickness=2,
+            highlightbackground=ACCENT,
+            width=self.MAX_W,
+            height=self.MAX_H,
         )
         self._canvas.pack(side="left", padx=(12, 6), pady=12)
 
         # Mouse bindings on canvas
-        self._canvas.bind("<ButtonPress-1>",   self._on_press)
-        self._canvas.bind("<B1-Motion>",        self._on_drag)
-        self._canvas.bind("<ButtonRelease-1>",  self._on_release)
-        self._canvas.bind("<ButtonPress-3>",    self._on_right_click)
+        self._canvas.bind("<ButtonPress-1>", self._on_press)
+        self._canvas.bind("<B1-Motion>", self._on_drag)
+        self._canvas.bind("<ButtonRelease-1>", self._on_release)
+        self._canvas.bind("<ButtonPress-3>", self._on_right_click)
 
         # Right panel
         right = tk.Frame(main, bg=PANEL_BG, width=220)
@@ -179,18 +197,28 @@ class AnnotateWindow(tk.Toplevel):
         right.pack_propagate(False)
 
         # Class selector
-        tk.Label(right, text="Class", bg=PANEL_BG, fg=MUTED,
-                 font=("Segoe UI", 9)).pack(anchor="w", padx=10, pady=(12, 4))
+        tk.Label(right, text="Class", bg=PANEL_BG, fg=MUTED, font=("Segoe UI", 9)).pack(
+            anchor="w", padx=10, pady=(12, 4)
+        )
 
         for i, name in enumerate(self._class_names):
             color = BOX_COLS[i % len(BOX_COLS)]
             rb = tk.Radiobutton(
-                right, text=f"  {name}", variable=self._cls_var, value=i,
-                bg=PANEL_BG, fg=TEXT, selectcolor=PANEL_BG,
-                activebackground=PANEL_BG, activeforeground=TEXT,
-                font=("Segoe UI", 10), indicatoron=False,
-                relief="flat", cursor="hand2",
-                highlightthickness=2, highlightbackground=color,
+                right,
+                text=f"  {name}",
+                variable=self._cls_var,
+                value=i,
+                bg=PANEL_BG,
+                fg=TEXT,
+                selectcolor=PANEL_BG,
+                activebackground=PANEL_BG,
+                activeforeground=TEXT,
+                font=("Segoe UI", 10),
+                indicatoron=False,
+                relief="flat",
+                cursor="hand2",
+                highlightthickness=2,
+                highlightbackground=color,
             )
             rb.pack(fill="x", padx=10, pady=2, ipady=4)
 
@@ -198,12 +226,18 @@ class AnnotateWindow(tk.Toplevel):
         sep.pack(fill="x", padx=10, pady=10)
 
         # Box list label
-        tk.Label(right, text="Boxes", bg=PANEL_BG, fg=MUTED,
-                 font=("Segoe UI", 9)).pack(anchor="w", padx=10)
+        tk.Label(right, text="Boxes", bg=PANEL_BG, fg=MUTED, font=("Segoe UI", 9)).pack(
+            anchor="w", padx=10
+        )
 
         self._box_list = tk.Listbox(
-            right, bg=ENTRY_BG, fg=TEXT, selectbackground=ACCENT,
-            font=("Segoe UI", 9), relief="flat", bd=0,
+            right,
+            bg=ENTRY_BG,
+            fg=TEXT,
+            selectbackground=ACCENT,
+            font=("Segoe UI", 9),
+            relief="flat",
+            bd=0,
             height=10,
         )
         self._box_list.pack(fill="both", expand=True, padx=10, pady=(4, 6))
@@ -214,20 +248,35 @@ class AnnotateWindow(tk.Toplevel):
         btn_frame.pack(fill="x", padx=10, pady=(0, 10))
 
         def _btn(text, cmd, bg=ACCENT):
-            return tk.Button(btn_frame, text=text, command=cmd,
-                             bg=bg, fg="white", relief="flat",
-                             font=("Segoe UI", 9, "bold"), cursor="hand2",
-                             activebackground="#c73652", activeforeground="white")
+            return tk.Button(
+                btn_frame,
+                text=text,
+                command=cmd,
+                bg=bg,
+                fg="white",
+                relief="flat",
+                font=("Segoe UI", 9, "bold"),
+                cursor="hand2",
+                activebackground="#c73652",
+                activeforeground="white",
+            )
 
-        _btn("⬅ Prev  [A]", lambda: self._navigate(-1), "#0f3460").pack(fill="x", pady=2, ipady=5)
-        _btn("➡ Next  [D]", lambda: self._navigate(+1), "#0f3460").pack(fill="x", pady=2, ipady=5)
+        _btn("⬅ Prev  [A]", lambda: self._navigate(-1), "#0f3460").pack(
+            fill="x", pady=2, ipady=5
+        )
+        _btn("➡ Next  [D]", lambda: self._navigate(+1), "#0f3460").pack(
+            fill="x", pady=2, ipady=5
+        )
         _btn("↩ Undo  [Z]", self._undo, "#7f8c8d").pack(fill="x", pady=2, ipady=5)
-        _btn("🗑 Delete [Del]", self._delete_selected, "#7f8c8d").pack(fill="x", pady=2, ipady=5)
+        _btn("🗑 Delete [Del]", self._delete_selected, "#7f8c8d").pack(
+            fill="x", pady=2, ipady=5
+        )
         _btn("💾 Save  [S]", self._save, "#27ae60").pack(fill="x", pady=(8, 2), ipady=6)
 
         # ── Bottom status ─────────────────────────────────────────────
-        self._status = tk.Label(self, text="", bg=BG, fg=MUTED,
-                                font=("Segoe UI", 8), anchor="w")
+        self._status = tk.Label(
+            self, text="", bg=BG, fg=MUTED, font=("Segoe UI", 8), anchor="w"
+        )
         self._status.pack(fill="x", padx=14, pady=(0, 6))
 
     # ------------------------------------------------------------------ #
@@ -279,7 +328,7 @@ class AnnotateWindow(tk.Toplevel):
         parts = img_path.parts
         try:
             img_idx = parts.index("images")
-            label_parts = parts[:img_idx] + ("labels",) + parts[img_idx + 1:]
+            label_parts = parts[:img_idx] + ("labels",) + parts[img_idx + 1 :]
             p = Path(*label_parts).with_suffix(".txt")
             return p
         except ValueError:
@@ -293,9 +342,15 @@ class AnnotateWindow(tk.Toplevel):
                 parts = line.strip().split()
                 if len(parts) == 5:
                     try:
-                        boxes.append(YoloBox(int(parts[0]),
-                                             float(parts[1]), float(parts[2]),
-                                             float(parts[3]), float(parts[4])))
+                        boxes.append(
+                            YoloBox(
+                                int(parts[0]),
+                                float(parts[1]),
+                                float(parts[2]),
+                                float(parts[3]),
+                                float(parts[4]),
+                            )
+                        )
                     except ValueError:
                         pass
         return boxes
@@ -343,32 +398,43 @@ class AnnotateWindow(tk.Toplevel):
             )
             width = 3 if i == self._selected_box else 2
             self._canvas.create_rectangle(
-                x1, y1, x2, y2,
-                outline=color, width=width, tags="box"
+                x1, y1, x2, y2, outline=color, width=width, tags="box"
             )
             # Label tag
-            cls_name = (self._class_names[box.cls_id]
-                        if box.cls_id < len(self._class_names)
-                        else str(box.cls_id))
+            cls_name = (
+                self._class_names[box.cls_id]
+                if box.cls_id < len(self._class_names)
+                else str(box.cls_id)
+            )
             self._canvas.create_rectangle(
-                x1, y1 - 16, x1 + len(cls_name) * 7 + 6, y1,
-                fill=color, outline="", tags="box"
+                x1,
+                y1 - 16,
+                x1 + len(cls_name) * 7 + 6,
+                y1,
+                fill=color,
+                outline="",
+                tags="box",
             )
             self._canvas.create_text(
-                x1 + 3, y1 - 8, text=cls_name,
-                fill="white", anchor="w",
-                font=("Segoe UI", 8, "bold"), tags="box"
+                x1 + 3,
+                y1 - 8,
+                text=cls_name,
+                fill="white",
+                anchor="w",
+                font=("Segoe UI", 8, "bold"),
+                tags="box",
             )
 
     def _refresh_list(self) -> None:
         self._box_list.delete(0, "end")
         for i, box in enumerate(self._boxes):
-            cls_name = (self._class_names[box.cls_id]
-                        if box.cls_id < len(self._class_names)
-                        else str(box.cls_id))
+            cls_name = (
+                self._class_names[box.cls_id]
+                if box.cls_id < len(self._class_names)
+                else str(box.cls_id)
+            )
             self._box_list.insert(
-                "end",
-                f"  [{i}] {cls_name}  ({box.cx:.2f},{box.cy:.2f})"
+                "end", f"  [{i}] {cls_name}  ({box.cx:.2f},{box.cy:.2f})"
             )
         if self._selected_box is not None and self._selected_box < len(self._boxes):
             self._box_list.selection_set(self._selected_box)
@@ -389,9 +455,13 @@ class AnnotateWindow(tk.Toplevel):
             self._canvas.delete(self._drag_rect)
         x0, y0 = self._drag_start
         self._drag_rect = self._canvas.create_rectangle(
-            x0, y0, event.x, event.y,
+            x0,
+            y0,
+            event.x,
+            event.y,
             outline=BOX_COLS[self._cls_var.get() % len(BOX_COLS)],
-            width=2, dash=(4, 2),
+            width=2,
+            dash=(4, 2),
         )
 
     def _on_release(self, event) -> None:
@@ -414,9 +484,12 @@ class AnnotateWindow(tk.Toplevel):
 
         box = YoloBox.from_pixel(
             self._cls_var.get(),
-            min(x0, x1), min(y0, y1),
-            max(x0, x1), max(y0, y1),
-            disp_w, disp_h,
+            min(x0, x1),
+            min(y0, y1),
+            max(x0, x1),
+            max(y0, y1),
+            disp_w,
+            disp_h,
         )
         self._boxes.append(box)
         self._drag_start = None
