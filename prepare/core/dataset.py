@@ -1,0 +1,161 @@
+"""
+prepare/core/dataset.py
+Manages dataset folder structure, image saving, and data.yaml generation.
+
+Layout
+------
+dataset/
+├── images/
+│   ├── train/
+│   └── val/
+├── labels/
+│   ├── train/
+│   └── val/
+└── data.yaml
+"""
+import os
+import random
+import shutil
+from pathlib import Path
+from typing import List, Dict
+
+import yaml
+
+from prepare.utils.helpers import safe_name, unique_filename
+
+# Default ratio for train split (remainder goes to val)
+DEFAULT_TRAIN_RATIO = 0.8
+
+
+class DatasetManager:
+    """
+    Handles:
+    - Creating / maintaining the dataset directory structure.
+    - Writing captured images to a per-class staging area.
+    - Finalising the dataset: shuffling images into train/ val/ and writing data.yaml.
+    """
+
+    def __init__(self, root: str = "dataset"):
+        self.root = Path(root)
+        self._staging: Path = self.root / "_staging"  # temporary per-class bucket
+        self._ensure_dirs()
+
+    # ------------------------------------------------------------------ #
+    # Directory helpers
+    # ------------------------------------------------------------------ #
+
+    def _ensure_dirs(self) -> None:
+        for split in ("train", "val"):
+            (self.root / "images" / split).mkdir(parents=True, exist_ok=True)
+            (self.root / "labels" / split).mkdir(parents=True, exist_ok=True)
+        self._staging.mkdir(parents=True, exist_ok=True)
+
+    def staging_dir(self, class_name: str) -> Path:
+        d = self._staging / safe_name(class_name)
+        d.mkdir(parents=True, exist_ok=True)
+        return d
+
+    # ------------------------------------------------------------------ #
+    # Image saving
+    # ------------------------------------------------------------------ #
+
+    def save_image(self, frame, class_name: str, index: int = 0) -> Path:
+        """
+        Save a numpy BGR frame as JPEG into the staging directory for class_name.
+        Returns the full path of the saved file.
+        """
+        import cv2
+        fname = unique_filename(class_name, index)
+        dest = self.staging_dir(class_name) / fname
+        cv2.imwrite(str(dest), frame)
+        return dest
+
+    # ------------------------------------------------------------------ #
+    # Counting helpers
+    # ------------------------------------------------------------------ #
+
+    def staged_count(self, class_name: str) -> int:
+        d = self._staging / safe_name(class_name)
+        if not d.exists():
+            return 0
+        return len(list(d.glob("*.jpg")))
+
+    def split_counts(self) -> Dict[str, Dict[str, int]]:
+        """Return {class: {train: N, val: N}} for already-finalised images."""
+        result: Dict[str, Dict[str, int]] = {}
+        for split in ("train", "val"):
+            for img in (self.root / "images" / split).glob("*.jpg"):
+                # filename pattern: {class}_{ts}_{idx}.jpg
+                cls = img.stem.rsplit("_", 2)[0]
+                result.setdefault(cls, {"train": 0, "val": 0})
+                result[cls][split] += 1
+        return result
+
+    def total_counts(self) -> Dict[str, int]:
+        """Total images per split across all classes."""
+        counts = {"train": 0, "val": 0}
+        for split in ("train", "val"):
+            counts[split] = len(list((self.root / "images" / split).glob("*.jpg")))
+        return counts
+
+    # ------------------------------------------------------------------ #
+    # Finalize
+    # ------------------------------------------------------------------ #
+
+    def finalize(
+        self,
+        class_names: List[str],
+        train_ratio: float = DEFAULT_TRAIN_RATIO,
+    ) -> Dict[str, Dict[str, int]]:
+        """
+        Move all staged images into images/train and images/val (shuffled).
+        Create empty label placeholder files.
+        Write / update data.yaml.
+        Returns per-class split counts.
+        """
+        summary: Dict[str, Dict[str, int]] = {}
+
+        for class_name in class_names:
+            staged = list(self.staging_dir(class_name).glob("*.jpg"))
+            if not staged:
+                continue
+            random.shuffle(staged)
+            n_train = max(1, int(len(staged) * train_ratio))
+            train_files = staged[:n_train]
+            val_files = staged[n_train:]
+
+            for files, split in [(train_files, "train"), (val_files, "val")]:
+                for src in files:
+                    dst_img = self.root / "images" / split / src.name
+                    shutil.move(str(src), str(dst_img))
+                    # Create empty label placeholder
+                    dst_lbl = self.root / "labels" / split / (src.stem + ".txt")
+                    dst_lbl.touch(exist_ok=True)
+
+            summary[class_name] = {
+                "train": len(train_files),
+                "val": len(val_files),
+            }
+
+        self._write_yaml(class_names)
+        return summary
+
+    # ------------------------------------------------------------------ #
+    # data.yaml
+    # ------------------------------------------------------------------ #
+
+    def _write_yaml(self, class_names: List[str]) -> None:
+        yaml_path = self.root / "data.yaml"
+        data = {
+            "path": str(self.root.resolve()).replace("\\", "/"),
+            "train": "images/train",
+            "val": "images/val",
+            "nc": len(class_names),
+            "names": class_names,
+        }
+        with open(yaml_path, "w", encoding="utf-8") as f:
+            yaml.dump(data, f, allow_unicode=True, sort_keys=False)
+
+    def update_yaml(self, class_names: List[str]) -> None:
+        """Public shortcut to refresh data.yaml without finalising."""
+        self._write_yaml(class_names)
