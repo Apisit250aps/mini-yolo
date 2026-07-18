@@ -1,0 +1,46 @@
+version: '3.8'
+
+services:
+  yolo-jetson:
+    # ใช้ Image อย่างเป็นทางการจาก Ultralytics ที่ปรับแต่งสำหรับ Jetson โดยเฉพาะ (ARM64 + TensorRT + PyTorch)
+    image: ultralytics/ultralytics:latest-jetson
+    container_name: yolo-jetson-env
+    
+    # ดึงพลังจีพียู (NVIDIA Runtime)
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+
+    # ตั้งค่าให้สามารถเปิดหน้าต่าง GUI (cv2.imshow) ออกมาที่หน้าจอ Jetson ได้
+    environment:
+      - DISPLAY=${DISPLAY}
+      - QT_X11_NO_MITSHM=1
+      # ปิดการแจ้งเตือนจุกจิกของ OpenCV
+      - OPENCV_LOG_LEVEL=SILENT
+
+    volumes:
+      # เชื่อมโยงโฟลเดอร์โปรเจกต์ (โฟลเดอร์ปัจจุบัน) เข้าไปใน Docker ที่ /workspace
+      - ./:/workspace
+      # เชื่อมต่อหน้าจอ X11 server สำหรับ GUI
+      - /tmp/.X11-unix:/tmp/.X11-unix:rw
+
+    devices:
+      # เชื่อมต่อกล้อง USB (ปรับเลข video0 เป็นเลขกล้องที่คุณใช้)
+      - /dev/video0:/dev/video0
+
+    # ตั้งให้ทำงานในโฟลเดอร์โปรเจกต์เป็นหลัก
+    working_dir: /workspace
+
+    # ป้องกันไม่ให้ Container ดับทันที (ให้สแตนด์บายรอรับคำสั่ง)
+    command: tail -f /dev/null
+    
+    # ทำให้สามารถใช้คำสั่ง docker exec แบบ Interactive ได้สะดวก
+    stdin_open: true
+    tty: true
+    
+    # ใช้งาน network ของเครื่องโฮสต์ (เผื่อต้องต่อเน็ตหรือโหลดโมเดล)
+    network_mode: host
