@@ -116,9 +116,9 @@ class ControlPanel(tk.Frame):
         )
         step_spin.pack(side="left")
 
-        # ── Row 2: Action buttons ───────────────────────────────────────
+        # ── Row 2: Capture buttons ──────────────────────────────────────
         row2 = tk.Frame(self, bg=PANEL_BG)
-        row2.pack(fill="x", padx=12, pady=4)
+        row2.pack(fill="x", padx=12, pady=(4, 2))
 
         # Single shot
         self._cap_btn = _btn(row2, "📸 Capture", self._on_single, bg=ACCENT2)
@@ -138,24 +138,28 @@ class ControlPanel(tk.Frame):
         imp_btn = _btn(row2, "📂 Import Video", self._import_video, bg=ACCENT2)
         imp_btn.pack(side="left", ipadx=10, ipady=8, padx=(0, 6))
 
-        # Annotate button
-        ann_btn = _btn(row2, "✏️ Annotate", self._on_annotate, bg="#8e44ad", fg="white")
-        ann_btn.pack(side="right", ipadx=12, ipady=8, padx=(0, 6))
+        # ── Row 3: Dataset action buttons ───────────────────────────────
+        row3 = tk.Frame(self, bg=PANEL_BG)
+        row3.pack(fill="x", padx=12, pady=(2, 4))
 
-        # Manage button
-        mgn_btn = _btn(row2, "🗂 Manage", self._on_manage, bg="#2c3e50", fg="white")
-        mgn_btn.pack(side="right", ipadx=12, ipady=8, padx=(0, 6))
+        # Annotate
+        ann_btn = _btn(row3, "✏️  Annotate", self._on_annotate, bg="#8e44ad", fg="white")
+        ann_btn.pack(side="left", ipadx=14, ipady=8, padx=(0, 6))
+
+        # Manage dataset
+        mgn_btn = _btn(row3, "🗂  Manage", self._on_manage, bg="#2c3e50", fg="white")
+        mgn_btn.pack(side="left", ipadx=14, ipady=8, padx=(0, 6))
 
         # Finalize (right-aligned)
         fin_btn = _btn(
-            row2, "✅ Finalize Dataset", self._on_finalize,
+            row3, "✅  Finalize Dataset", self._on_finalize,
             bg=GREEN, fg="white"
         )
         fin_btn.pack(side="right", ipadx=14, ipady=8)
 
-        # ── Row 3: Stats ────────────────────────────────────────────────
+        # ── Row 4: Stats ─────────────────────────────────────────────────
         row3 = tk.Frame(self, bg=PANEL_BG)
-        row3.pack(fill="x", padx=12, pady=(4, 10))
+        row3.pack(fill="x", padx=12, pady=(0, 10))
         tk.Label(
             row3,
             textvariable=self._stat_var,
