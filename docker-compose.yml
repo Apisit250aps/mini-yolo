@@ -1,0 +1,16 @@
+services:
+  yolo:
+    image: ultralytics/ultralytics:latest
+    container_name: yolo
+
+    working_dir: /workspace
+
+    volumes:
+      - ./:/workspace
+
+    stdin_open: true
+    tty: true
+
+    shm_size: '8gb'
+
+    command: bash
