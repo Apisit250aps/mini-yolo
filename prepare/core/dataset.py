@@ -7,10 +7,18 @@ Layout
 dataset/
 ├── images/
 │   ├── train/
+│   │   ├── person/
+│   │   └── cat/
 │   └── val/
+│       ├── person/
+│       └── cat/
 ├── labels/
 │   ├── train/
+│   │   ├── person/
+│   │   └── cat/
 │   └── val/
+│       ├── person/
+│       └── cat/
 └── data.yaml
 """
 import os
@@ -51,8 +59,7 @@ class DatasetManager:
         Priority:
           1. `data.yaml` → names field  (most reliable, user-confirmed order)
           2. `_staging/` subdirectory names
-          3. Image filenames in images/train/ and images/val/
-             (prefix before first underscore-separated timestamp block)
+          3. Class subfolders under images/train/ and images/val/
         """
         # 1. data.yaml
         yaml_path = self.root / "data.yaml"
@@ -73,27 +80,16 @@ class DatasetManager:
                 if d.is_dir() and d.name not in classes:
                     classes.append(d.name)
 
-        # 3. Image filename prefixes (pattern: {class}_{date}_{time}_{ms}_{idx}.jpg)
+        # 3. Class subfolders under images/train/ and images/val/
         seen = set(classes)
         for split in ("train", "val"):
             img_dir = self.root / "images" / split
             if not img_dir.exists():
                 continue
-            for img in sorted(img_dir.iterdir()):
-                if img.suffix.lower() not in (".jpg", ".png"):
-                    continue
-                # Strip the last 3 underscore-separated tokens (date_time_ms_idx)
-                # filename: {class_name}_{YYYYMMDD}_{HHMMSS}_{ms}_{idx}
-                parts = img.stem.split("_")
-                if len(parts) >= 5:
-                    cls = "_".join(parts[:-4])
-                elif len(parts) >= 2:
-                    cls = "_".join(parts[:-1])
-                else:
-                    cls = img.stem
-                if cls and cls not in seen:
-                    seen.add(cls)
-                    classes.append(cls)
+            for d in sorted(img_dir.iterdir()):
+                if d.is_dir() and d.name not in seen:
+                    seen.add(d.name)
+                    classes.append(d.name)
 
         return classes
 
@@ -142,18 +138,27 @@ class DatasetManager:
         """Return {class: {train: N, val: N}} for already-finalised images."""
         result: Dict[str, Dict[str, int]] = {}
         for split in ("train", "val"):
-            for img in (self.root / "images" / split).glob("*.jpg"):
-                # filename pattern: {class}_{ts}_{idx}.jpg
-                cls = img.stem.rsplit("_", 2)[0]
-                result.setdefault(cls, {"train": 0, "val": 0})
-                result[cls][split] += 1
+            split_dir = self.root / "images" / split
+            if not split_dir.exists():
+                continue
+            for cls_dir in split_dir.iterdir():
+                if not cls_dir.is_dir():
+                    continue
+                count = len(list(cls_dir.glob("*.jpg")))
+                result.setdefault(cls_dir.name, {"train": 0, "val": 0})
+                result[cls_dir.name][split] += count
         return result
 
     def total_counts(self) -> Dict[str, int]:
         """Total images per split across all classes."""
         counts = {"train": 0, "val": 0}
         for split in ("train", "val"):
-            counts[split] = len(list((self.root / "images" / split).glob("*.jpg")))
+            split_dir = self.root / "images" / split
+            if split_dir.exists():
+                counts[split] = sum(
+                    len(list(d.glob("*.jpg")))
+                    for d in split_dir.iterdir() if d.is_dir()
+                )
         return counts
 
     # ------------------------------------------------------------------ #
@@ -166,8 +171,8 @@ class DatasetManager:
         train_ratio: float = DEFAULT_TRAIN_RATIO,
     ) -> Dict[str, Dict[str, int]]:
         """
-        Move all staged images into images/train and images/val (shuffled).
-        Create empty label placeholder files.
+        Move all staged images into images/train/{class}/ and images/val/{class}/.
+        Create empty label placeholder files in labels/train/{class}/.
         Write / update data.yaml.
         Returns per-class split counts.
         """
@@ -183,11 +188,17 @@ class DatasetManager:
             val_files = staged[n_train:]
 
             for files, split in [(train_files, "train"), (val_files, "val")]:
+                # Create per-class subfolder
+                img_dir = self.root / "images" / split / safe_name(class_name)
+                lbl_dir = self.root / "labels" / split / safe_name(class_name)
+                img_dir.mkdir(parents=True, exist_ok=True)
+                lbl_dir.mkdir(parents=True, exist_ok=True)
+
                 for src in files:
-                    dst_img = self.root / "images" / split / src.name
+                    dst_img = img_dir / src.name
                     shutil.move(str(src), str(dst_img))
                     # Create empty label placeholder
-                    dst_lbl = self.root / "labels" / split / (src.stem + ".txt")
+                    dst_lbl = lbl_dir / (src.stem + ".txt")
                     dst_lbl.touch(exist_ok=True)
 
             summary[class_name] = {

@@ -1,21 +1,55 @@
 """
 prepare/core/camera.py
 Manages OpenCV VideoCapture: scanning available cameras, opening/closing streams.
+
+On Windows, cv2.CAP_DSHOW can raise hard C++ exceptions on some indices which
+kill the process. We therefore try the default backend first and fall back to
+DSHOW only if the default does not open the device.
 """
+import os
 import cv2
 import threading
 from typing import Optional, List, Callable
 
+# Suppress OpenCV log spam globally (before any VideoCapture is created)
+os.environ.setdefault("OPENCV_LOG_LEVEL", "SILENT")
 
-def scan_cameras(max_index: int = 9) -> List[int]:
+
+def _try_open(index: int) -> Optional[cv2.VideoCapture]:
+    """
+    Try opening camera at `index` using the safest available backend.
+    Returns an opened VideoCapture or None.
+    Tries the default backend first (avoids DSHOW C++ crash on bad indices),
+    then DSHOW as a fallback.
+    """
+    # 1. Default backend (MSMF on Windows – safe, no hard crashes)
+    cap = cv2.VideoCapture(index)
+    if cap.isOpened():
+        return cap
+    cap.release()
+
+    # 2. DSHOW fallback (suppress OpenCV warnings via environment flag)
+    try:
+        cap = cv2.VideoCapture(index, cv2.CAP_DSHOW)
+        if cap.isOpened():
+            return cap
+        cap.release()
+    except Exception:
+        pass
+
+    return None
+
+
+def scan_cameras(max_index: int = 5) -> List[int]:
     """
     Scan camera indices 0..max_index and return those that open successfully.
-    This can be slow; run in a background thread if needed.
+    Runs with the safe _try_open helper; call in a background thread.
+    Limit max_index to 5 (default) to keep scan time short.
     """
     available = []
     for i in range(max_index + 1):
-        cap = cv2.VideoCapture(i, cv2.CAP_DSHOW)
-        if cap.isOpened():
+        cap = _try_open(i)
+        if cap is not None:
             available.append(i)
             cap.release()
     return available if available else [0]
@@ -47,9 +81,11 @@ class Camera:
 
     def open(self) -> bool:
         """Open the camera and start the frame-delivery thread."""
-        self._cap = cv2.VideoCapture(self.index, cv2.CAP_DSHOW)
-        if not self._cap.isOpened():
+        cap = _try_open(self.index)
+        if cap is None:
             return False
+
+        self._cap = cap
         self._cap.set(cv2.CAP_PROP_FRAME_WIDTH, self.width)
         self._cap.set(cv2.CAP_PROP_FRAME_HEIGHT, self.height)
         self._running = True

@@ -7,6 +7,9 @@ import sys
 import os
 import subprocess
 
+# Silence OpenCV backend warnings (DSHOW scan noise) before cv2 is imported
+os.environ.setdefault("OPENCV_LOG_LEVEL", "SILENT")
+
 # ── Auto-bootstrap: re-launch with venv Python if needed ─────────────────────
 _ROOT = os.path.dirname(os.path.abspath(__file__))
 _VENV_PYTHON = os.path.join(_ROOT, "env", "Scripts", "python.exe")

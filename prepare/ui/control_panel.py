@@ -56,6 +56,7 @@ class ControlPanel(tk.Frame):
         on_import_video: Callable[[str], None] = None,
         on_finalize: Callable[[], None] = None,
         on_annotate: Callable[[], None] = None,
+        on_manage: Callable[[], None] = None,
         camera_indices: List[int] = None,
         **kwargs,
     ):
@@ -69,6 +70,7 @@ class ControlPanel(tk.Frame):
         self._on_import_video = on_import_video or (lambda _: None)
         self._on_finalize = on_finalize or (lambda: None)
         self._on_annotate = on_annotate or (lambda: None)
+        self._on_manage   = on_manage   or (lambda: None)
 
         self._camera_indices = camera_indices or [0]
         self._is_recording = False
@@ -139,6 +141,10 @@ class ControlPanel(tk.Frame):
         # Annotate button
         ann_btn = _btn(row2, "✏️ Annotate", self._on_annotate, bg="#8e44ad", fg="white")
         ann_btn.pack(side="right", ipadx=12, ipady=8, padx=(0, 6))
+
+        # Manage button
+        mgn_btn = _btn(row2, "🗂 Manage", self._on_manage, bg="#2c3e50", fg="white")
+        mgn_btn.pack(side="right", ipadx=12, ipady=8, padx=(0, 6))
 
         # Finalize (right-aligned)
         fin_btn = _btn(

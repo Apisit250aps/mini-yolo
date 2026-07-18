@@ -142,9 +142,13 @@ class AnnotateWindow(tk.Toplevel):
         imgs = []
         for split in ("train", "val"):
             d = self._root_path / "images" / split
-            if d.exists():
-                imgs.extend(sorted(d.glob("*.jpg")))
-                imgs.extend(sorted(d.glob("*.png")))
+            if not d.exists():
+                continue
+            # Support both flat (images/train/*.jpg) and
+            # class-subfolder (images/train/{class}/*.jpg) layouts
+            flat = list(d.glob("*.jpg")) + list(d.glob("*.png"))
+            nested = list(d.glob("*/*.jpg")) + list(d.glob("*/*.png"))
+            imgs.extend(sorted(flat + nested))
         return imgs
 
     # ------------------------------------------------------------------ #
@@ -323,14 +327,17 @@ class AnnotateWindow(tk.Toplevel):
     # ------------------------------------------------------------------ #
 
     def _label_path(self, img_path: Path) -> Path:
-        """Mirror image path into labels/ directory."""
-        # e.g. dataset/images/train/foo.jpg → dataset/labels/train/foo.txt
+        """
+        Mirror image path into labels/ directory.
+        Supports both flat and class-subfolder layouts:
+          images/train/person/foo.jpg  -> labels/train/person/foo.txt
+          images/train/foo.jpg         -> labels/train/foo.txt
+        """
         parts = img_path.parts
         try:
             img_idx = parts.index("images")
-            label_parts = parts[:img_idx] + ("labels",) + parts[img_idx + 1 :]
-            p = Path(*label_parts).with_suffix(".txt")
-            return p
+            label_parts = parts[:img_idx] + ("labels",) + parts[img_idx + 1:]
+            return Path(*label_parts).with_suffix(".txt")
         except ValueError:
             return img_path.with_suffix(".txt")
 

@@ -16,6 +16,7 @@ from prepare.ui.class_panel import ClassPanel
 from prepare.ui.camera_panel import CameraPanel
 from prepare.ui.control_panel import ControlPanel
 from prepare.ui.annotate_window import AnnotateWindow
+from prepare.ui.manage_window import ManageWindow
 
 # ─── Theme colours ────────────────────────────────────────────────────────────
 BG = "#1a1a2e"
@@ -158,6 +159,7 @@ class App:
             on_import_video=self._do_import_video,
             on_finalize=self._do_finalize,
             on_annotate=self._do_annotate,
+            on_manage=self._do_manage,
             camera_indices=initial_cams,
         )
         self._ctrl_panel.pack(fill="x")
@@ -248,6 +250,13 @@ class App:
                 self._root.after(0, lambda: messagebox.showerror("Error", str(e)))
 
         threading.Thread(target=_run, daemon=True).start()
+
+    # ------------------------------------------------------------------ #
+    # Manage
+    # ------------------------------------------------------------------ #
+
+    def _do_manage(self) -> None:
+        ManageWindow(self._root, dataset_root="dataset")
 
     # ------------------------------------------------------------------ #
     # Annotate
