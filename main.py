@@ -6,11 +6,11 @@ import torch
 from ultralytics import YOLO
 
 # ── Config ────────────────────────────────────────────────────────────────────
-DATA_YAML  = "optimized/data.yaml"   # path to dataset config
+DATA_YAML  = "dataset/data.yaml"   # path to dataset config
 MODEL      = "yolo11n.pt"          # pretrained model (nano — เร็วที่สุด)
 EPOCHS     = 50                    # จำนวน epoch สำหรับทดสอบ
 IMGSZ      = 640                   # input image size
-BATCH      = 4                     # batch size (ปรับลงถ้า VRAM น้อย)
+BATCH      = 16                    # batch size (เพิ่มได้เพราะรูปถูกย่อขนาดมาแล้ว)
 PROJECT    = "runs/train"          # output folder
 NAME       = "test_run"            # experiment name
 DEVICE     = 0 if torch.cuda.is_available() else "cpu"  # auto GPU/CPU

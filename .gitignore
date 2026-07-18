@@ -227,3 +227,4 @@ dataset/
 runs/
 models/
 optimized/
+*.zip

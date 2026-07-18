@@ -116,12 +116,21 @@ class DatasetManager:
     def save_image(self, frame, class_name: str, index: int = 0) -> Path:
         """
         Save a numpy BGR frame as JPEG into the staging directory for class_name.
+        Automatically resizes the image to max 640px dimension to save space.
         Returns the full path of the saved file.
         """
         import cv2
+        
+        # Resize if larger than 640px (YOLO standard size)
+        h, w = frame.shape[:2]
+        max_dim = 640
+        if max(h, w) > max_dim:
+            scale = max_dim / max(h, w)
+            frame = cv2.resize(frame, (int(w * scale), int(h * scale)), interpolation=cv2.INTER_AREA)
+
         fname = unique_filename(class_name, index)
         dest = self.staging_dir(class_name) / fname
-        cv2.imwrite(str(dest), frame)
+        cv2.imwrite(str(dest), frame, [cv2.IMWRITE_JPEG_QUALITY, 85])
         return dest
 
     # ------------------------------------------------------------------ #
