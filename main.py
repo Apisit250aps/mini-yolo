@@ -2,20 +2,25 @@
 main.py — Test training script using Ultralytics YOLO
 ทดสอบ train โมเดล YOLOv8n กับ dataset ที่เตรียมไว้ใน dataset/data.yaml
 """
+
 import torch
 from ultralytics import YOLO
+from config import load_dotenv, env_int, env_str, resolve_torch_device
+
+load_dotenv()
 
 # ── Config ────────────────────────────────────────────────────────────────────
-DATA_YAML  = "dataset/data.yaml"   # path to dataset config
-MODEL      = "yolo11n.pt"          # pretrained model (nano — เร็วที่สุด)
-EPOCHS     = 50                    # จำนวน epoch สำหรับทดสอบ
-IMGSZ      = 640                   # input image size
-BATCH      = 16                    # batch size (เพิ่มได้เพราะรูปถูกย่อขนาดมาแล้ว)
-PROJECT    = "runs/train"          # output folder
-NAME       = "test_run"            # experiment name
-DEVICE     = 0 if torch.cuda.is_available() else "cpu"  # auto GPU/CPU
+DATA_YAML = env_str("YOLO_DATA_YAML", "dataset/data.yaml")  # path to dataset config
+MODEL = env_str("YOLO_MODEL", "yolo11n.pt")  # pretrained model (nano — เร็วที่สุด)
+EPOCHS = env_int("YOLO_EPOCHS", 50)  # จำนวน epoch สำหรับทดสอบ
+IMGSZ = env_int("YOLO_IMGSZ", 640)  # input image size
+BATCH = env_int("YOLO_BATCH", 16)  # batch size (เพิ่มได้เพราะรูปถูกย่อขนาดมาแล้ว)
+PROJECT = env_str("YOLO_PROJECT", "runs/train")  # output folder
+NAME = env_str("YOLO_RUN_NAME", "test_run")  # experiment name
+DEVICE = resolve_torch_device(torch, env_str("YOLO_DEVICE", "auto"))
 
 # ─────────────────────────────────────────────────────────────────────────────
+
 
 def main():
     print("=" * 60)
@@ -40,14 +45,14 @@ def main():
         project=PROJECT,
         name=NAME,
         device=DEVICE,
-        exist_ok=True,      # overwrite previous test run
+        exist_ok=True,  # overwrite previous test run
         verbose=True,
     )
 
     print("\n✅ Training complete!")
     save_dir = getattr(results, "save_dir", getattr(model, "trainer", None))
     if save_dir and hasattr(save_dir, "save_dir"):
-        save_dir = save_dir.save_dir # type: ignore
+        save_dir = save_dir.save_dir  # type: ignore
     print(f"   Results saved to: {save_dir or PROJECT + '/' + NAME}")
 
     # Quick validation
