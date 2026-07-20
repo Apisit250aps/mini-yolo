@@ -15,6 +15,7 @@ MODEL = env_str("YOLO_MODEL", "yolo11n.pt")  # pretrained model (nano — เร
 EPOCHS = env_int("YOLO_EPOCHS", 50)  # จำนวน epoch สำหรับทดสอบ
 IMGSZ = env_int("YOLO_IMGSZ", 640)  # input image size
 BATCH = env_int("YOLO_BATCH", 16)  # batch size (เพิ่มได้เพราะรูปถูกย่อขนาดมาแล้ว)
+WORKERS = env_int("YOLO_WORKERS", 8)  # dataloader workers
 PROJECT = env_str("YOLO_PROJECT", "runs/train")  # output folder
 NAME = env_str("YOLO_RUN_NAME", "test_run")  # experiment name
 DEVICE = resolve_torch_device(torch, env_str("YOLO_DEVICE", "auto"))
@@ -30,6 +31,7 @@ def main():
     print(f"  Epochs  : {EPOCHS}")
     print(f"  ImgSize : {IMGSZ}")
     print(f"  Batch   : {BATCH}")
+    print(f"  Workers : {WORKERS}")
     print(f"  Device  : {DEVICE}")
     print("=" * 60)
 
@@ -42,6 +44,7 @@ def main():
         epochs=EPOCHS,
         imgsz=IMGSZ,
         batch=BATCH,
+        workers=WORKERS,
         project=PROJECT,
         name=NAME,
         device=DEVICE,
