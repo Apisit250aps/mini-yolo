@@ -3,6 +3,7 @@ prepare/app.py
 Main application window — wires Camera, DatasetManager, CaptureController,
 and all UI panels together.
 """
+
 import threading
 import tkinter as tk
 from tkinter import ttk, messagebox
@@ -173,9 +174,12 @@ class App:
 
     def _bg_scan_cameras(self) -> None:
         indices = scan_cameras()
-        self._root.after(0, lambda: self._ctrl_panel._cam_combo.configure(
-            values=[str(i) for i in indices]
-        ))
+        self._root.after(
+            0,
+            lambda: self._ctrl_panel._cam_combo.configure(
+                values=[str(i) for i in indices]
+            ),
+        )
 
     def _open_camera(self, index: int) -> None:
         was_open = self._camera._cap is not None
@@ -196,7 +200,9 @@ class App:
     def _do_single(self) -> None:
         cls = self._active_class()
         if not cls:
-            messagebox.showwarning("No class", "Please add and select a class label first.")
+            messagebox.showwarning(
+                "No class", "Please add and select a class label first."
+            )
             return
         ok = self._capture.single(cls)
         if not ok:
@@ -219,7 +225,9 @@ class App:
         else:
             cls = self._active_class()
             if not cls:
-                messagebox.showwarning("No class", "Select a class label before recording.")
+                messagebox.showwarning(
+                    "No class", "Select a class label before recording."
+                )
                 self._ctrl_panel.force_stop_record()
                 return
             path = self._capture.start_record(cls)
@@ -228,26 +236,32 @@ class App:
     def _do_import_video(self, path: str) -> None:
         cls = self._active_class()
         if not cls:
-            messagebox.showwarning("No class", "Select a class label before importing video.")
+            messagebox.showwarning(
+                "No class", "Select a class label before importing video."
+            )
             return
         self._cam_panel.set_status(f"Extracting frames from {Path(path).name}…")
         self._extract_video_async(path, cls)
 
-    def _extract_video_async(self, video_path: str, class_name: str = None) -> None:
+    def _extract_video_async(self, video_path: str, class_name: str = "") -> None:
         cls = class_name or self._active_class()
         step = self._ctrl_panel.frame_step
 
         def _run():
             try:
-                n = extract_frames(
-                    video_path, cls, self._dataset, frame_step=step
+                n = extract_frames(video_path, cls, self._dataset, frame_step=step)
+                self._root.after(
+                    0,
+                    lambda: self._cam_panel.set_status(f"Extracted {n} frames → {cls}"),
                 )
-                self._root.after(0, lambda: self._cam_panel.set_status(
-                    f"Extracted {n} frames → {cls}"
-                ))
                 self._root.after(0, self._refresh_stats)
             except Exception as e:
-                self._root.after(0, lambda: messagebox.showerror("Error", str(e)))
+                self._root.after(
+                    0,
+                    lambda: messagebox.showerror(
+                        "Error", str(e.add_note("Failed to extract frames from video."))  # noqa: F821
+                    ),
+                )
 
         threading.Thread(target=_run, daemon=True).start()
 

@@ -91,7 +91,8 @@ class AnnotateWindow(tk.Toplevel):
 
         self._root_path = Path(dataset_root)
         self._class_names = class_names
-        self._images: List[Path] = self._collect_images()
+        self._all_images: List[Path] = self._collect_images()
+        self._images: List[Path] = []
         self._idx = 0
 
         # Annotation state
@@ -110,7 +111,7 @@ class AnnotateWindow(tk.Toplevel):
         # Active class
         self._cls_var = tk.IntVar(value=0)
 
-        if not self._images:
+        if not self._all_images:
             messagebox.showinfo(
                 "No images",
                 "No images found in dataset/images/.\n"
@@ -121,7 +122,7 @@ class AnnotateWindow(tk.Toplevel):
             return
 
         self._build()
-        self._load_image(0)
+        self._update_image_list()
 
         # Key bindings
         self.bind("<Right>", lambda _: self._navigate(+1))
@@ -212,6 +213,7 @@ class AnnotateWindow(tk.Toplevel):
                 text=f"  {name}",
                 variable=self._cls_var,
                 value=i,
+                command=self._on_class_changed,
                 bg=PANEL_BG,
                 fg=TEXT,
                 selectcolor=PANEL_BG,
@@ -394,6 +396,46 @@ class AnnotateWindow(tk.Toplevel):
     # ------------------------------------------------------------------ #
     # Drawing
     # ------------------------------------------------------------------ #
+
+    def _on_class_changed(self) -> None:
+        self._selected_box = None
+        self._update_image_list()
+
+    def _update_image_list(self) -> None:
+        active_cls_id = self._cls_var.get()
+        if active_cls_id < len(self._class_names):
+            class_name = self._class_names[active_cls_id]
+        else:
+            class_name = str(active_cls_id)
+            
+        filtered = []
+        for path in self._all_images:
+            if path.parent.name == class_name:
+                filtered.append(path)
+            else:
+                lbl = self._label_path(path)
+                if lbl.exists():
+                    try:
+                        for line in lbl.read_text().splitlines():
+                            if line.strip().startswith(f"{active_cls_id} "):
+                                filtered.append(path)
+                                break
+                    except Exception:
+                        pass
+                        
+        self._images = filtered
+        self._idx = 0
+        
+        if self._images:
+            self._load_image(0)
+        else:
+            self._canvas.delete("all")
+            self._boxes = []
+            self._photo = None
+            self._redraw_boxes()
+            self._refresh_list()
+            self._nav_label.configure(text=f"No images for '{class_name}'")
+            self._status.configure(text="")
 
     def _redraw_boxes(self) -> None:
         self._canvas.delete("box")
